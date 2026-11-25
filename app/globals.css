@@ -465,3 +465,10 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 .tweaks .chip-btn { display: inline-flex; align-items: center; gap: 6px; }
 .tweaks .chip-btn:disabled { opacity: 0.55; cursor: progress; }
 .spinner.tiny { width: 11px; height: 11px; border-width: 2px; }
+
+/* Live search progress */
+.search-progress { display: grid; gap: 6px; margin-top: -2px; }
+.search-progress p { font-size: 12px; color: var(--muted); text-align: center; margin: 0; }
+.progress-track { height: 6px; border-radius: 999px; background: var(--primary-soft); overflow: hidden; }
+.progress-fill { height: 100%; border-radius: inherit; background: var(--primary); transition: width .4s ease; }
+@media (prefers-reduced-motion: reduce) { .progress-fill { transition: none; } }

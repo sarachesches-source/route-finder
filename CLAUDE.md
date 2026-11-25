@@ -139,6 +139,13 @@ Web form real search checked 2026-11-15: 0 new requests, 55 from saved answers.
   mostly cached), More this way (`around` = routeBearing -> directions bearing+-45, ~14 requests).
 - Tweaks reuse the current start and race; the form shows the new targets (`preset` prop).
 
+## Live search progress (2026-11-25)
+- `/api/find` with `stream: true` answers line by line (NDJSON): `{ progress: { stage, done, total } }`
+  then `{ result }` or `{ error }`. Without `stream` it still sends one JSON reply (used by /simple).
+- Stages: scouting (16 loops) -> refining (~7) -> water; counts restart per stage (src/search.mjs).
+  Planner shows a bar + "Exploring loops in every direction · 12 of 16" under Find routes.
+- Practice mode (dev) waits 120 ms per loop so the progress can be seen.
+
 ## Cheaper searches (2026-11-19)
 - The live site hit openrouteservice's own daily quota ("403 Quota exceeded") on 2026-11-19, well
   before the assumed 2,000/day (also happened 2026-11-14). Real limit unknown: owner to check the

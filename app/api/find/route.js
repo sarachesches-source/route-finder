@@ -1,4 +1,5 @@
-// POST /api/find  { lat, lon, km, vert, shape?, race?: { curve, name }, around?, preferTrail?, practice? }
+// POST /api/find  { lat, lon, km, vert, shape?, race?: { curve, name }, around?, preferTrail?, practice?, stream? }
+// stream: true answers line by line with live progress (see the end of this file).
 // Runs the route search on the server, so the openrouteservice key never reaches the browser.
 import { SHAPES } from '../../../src/climbs.mjs';
 import { fakeOrsFetch } from '../../../src/fake-ors.mjs';
@@ -69,16 +70,44 @@ export async function POST(request) {
   }
 
   // Real searches go through the disk cache, so repeating one costs no quota.
-  const fetchImpl = practice ? fakeOrsFetch : cachedFetch(fetch);
-  try {
-    const result = await runSearch({ lat, lon, km, vert, shape, pattern, around, preferTrail }, { practice, apiKey, fetchImpl });
-    if (result.quotaHit) limiter?.markQuotaOut();
-    limiter?.noteRemaining(result.remaining);
-    return Response.json({ ...result, practice });
-  } catch (e) {
-    if (/ORS 403|quota exceeded/i.test(e.message)) limiter?.markQuotaOut();
-    return fail(502, friendly(e.message));
-  } finally {
-    if (limiter && fetchImpl.stats) limiter.spend(fetchImpl.stats.misses); // only real requests count
+  // Practice mode (dev only) pauses briefly per loop, so the live progress can be seen and tested.
+  const fetchImpl = practice
+    ? async (...args) => { await new Promise((r) => setTimeout(r, 120)); return fakeOrsFetch(...args); }
+    : cachedFetch(fetch);
+  const params = { lat, lon, km, vert, shape, pattern, around, preferTrail };
+  async function execute(onProgress) {
+    try {
+      const result = await runSearch(params, { practice, apiKey, fetchImpl, onProgress });
+      if (result.quotaHit) limiter?.markQuotaOut();
+      limiter?.noteRemaining(result.remaining);
+      return { ok: true, data: { ...result, practice } };
+    } catch (e) {
+      if (/ORS 403|quota exceeded/i.test(e.message)) limiter?.markQuotaOut();
+      return { ok: false, error: friendly(e.message) };
+    } finally {
+      if (limiter && fetchImpl.stats) limiter.spend(fetchImpl.stats.misses); // only real requests count
+    }
   }
+
+  // Plain answer: one JSON reply when the search is done.
+  if (body.stream !== true) {
+    const out = await execute();
+    return out.ok ? Response.json(out.data) : fail(502, out.error);
+  }
+
+  // Live progress: one JSON object per line while searching ({ progress }), then { result }
+  // or { error }. The planner uses this to show what the search is doing.
+  const encoder = new TextEncoder();
+  const stream = new ReadableStream({
+    async start(controller) {
+      // If the visitor left, the search still finishes (and is cached); just stop sending.
+      const send = (obj) => { try { controller.enqueue(encoder.encode(`${JSON.stringify(obj)}\n`)); } catch { /* closed */ } };
+      const out = await execute((p) => send({ progress: p }));
+      send(out.ok ? { result: out.data } : { error: out.error });
+      try { controller.close(); } catch { /* already closed */ }
+    },
+  });
+  return new Response(stream, {
+    headers: { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' },
+  });
 }

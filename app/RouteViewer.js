@@ -29,6 +29,38 @@ const EXAMPLES = [
 ];
 const IMPERIAL_COUNTRIES = ['US', 'LR', 'MM'];
 
+/**
+ * Run a search and report its progress as it goes. The server answers line by line:
+ * { progress: { stage, done, total } } while searching, then { result } or { error }.
+ */
+async function findWithProgress(params, onProgress) {
+  const res = await fetch('/api/find', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...params, stream: true }),
+  });
+  // Refused before the search started (bad input, limits): a normal JSON error.
+  if (!res.ok || !res.body || !(res.headers.get('content-type') || '').includes('ndjson')) {
+    const data = await res.json().catch(() => ({ error: `Server error ${res.status}` }));
+    if (!res.ok) throw new Error(data.error);
+    return data;
+  }
+  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = '';
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (value) buffer += value;
+    const lines = buffer.split('\n');
+    buffer = done ? '' : lines.pop();
+    for (const line of lines) {
+      if (!line.trim()) continue;
+      const msg = JSON.parse(line);
+      if (msg.progress) onProgress(msg.progress);
+      if (msg.error) throw new Error(msg.error);
+      if (msg.result) return msg.result;
+    }
+    if (done) throw new Error('The search stopped before it finished. Please try again.');
+  }
+}
+
 /** Straight-line distance in km, good enough to tell "near" from "far". */
 function kmBetween(a, b) {
   const rad = (d) => (d * Math.PI) / 180;
@@ -84,6 +116,7 @@ export default function RouteViewer({ savedRoutes }) {
   const [start, setStart] = useState(() =>
     savedRoutes[0] ? { lon: savedRoutes[0].coords[0][0], lat: savedRoutes[0].coords[0][1] } : DEFAULT_START);
   const [searching, setSearching] = useState(false);
+  const [progress, setProgress] = useState(null);    // { stage, done, total } while searching
   const [error, setError] = useState(null);
   const [exampleTitle, setExampleTitle] = useState(null); // set while an example is shown
   // Display units: the viewer's last choice, else from their browser (US -> miles and feet).
@@ -108,13 +141,9 @@ export default function RouteViewer({ savedRoutes }) {
   const pick = useCallback((i) => { setSelected(i); setActiveClimb(null); setHoverIdx(null); setWaterFocus(null); }, []);
 
   async function search(params) {
-    setSearching(true); setError(null);
+    setSearching(true); setError(null); setProgress(null);
     try {
-      const res = await fetch('/api/find', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(params),
-      });
-      const data = await res.json().catch(() => ({ error: `Server error ${res.status}` }));
-      if (!res.ok) throw new Error(data.error);
+      const data = await findWithProgress(params, setProgress);
       setRoutes(data.routes);
       setTarget({ distanceM: params.km * 1000, gainM: params.vert, shape: params.shape, race: params.race ? race : null });
       setPractice(data.practice);
@@ -125,7 +154,7 @@ export default function RouteViewer({ savedRoutes }) {
     } catch (e) {
       setError(e.message || 'Search failed.');
     } finally {
-      setSearching(false);
+      setSearching(false); setProgress(null);
     }
   }
 
@@ -237,7 +266,7 @@ export default function RouteViewer({ savedRoutes }) {
         </header>
 
         <div className="panel-scroll">
-          <SearchForm start={start} onStartChange={setStart} onSearch={search} searching={searching} error={error}
+          <SearchForm start={start} onStartChange={setStart} onSearch={search} searching={searching} progress={progress} error={error}
             race={race} onRaceChange={setRace} units={units} preset={preset} />
 
           <div className="examples" aria-label="Example searches">

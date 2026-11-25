@@ -175,8 +175,11 @@ export async function findRoutes(target, {
 
   const routes = [], errors = [];
   let done = 0, total = 0;
+  // onProgress(done, total, stage): stage is 'scouting' or 'refining' ('searching' for wide).
+  let stage = strategy === 'wide' ? 'searching' : 'scouting';
   async function run(jobs, corrections) {
     total += jobs.length;
+    onProgress?.(done, total, stage);
     const out = [];
     let next = 0;
     async function worker() {
@@ -187,7 +190,7 @@ export async function findRoutes(target, {
           errors.push(e.message);
           if (/ORS 403/.test(e.message)) ctx.quotaHit = true; // daily quota used up: stop now
         }
-        onProgress?.(++done, total);
+        onProgress?.(++done, total, stage);
       }
     }
     await Promise.all(Array.from({ length: concurrency }, worker));
@@ -209,6 +212,7 @@ export async function findRoutes(target, {
     const scouts = await run(directions.flatMap((h) => spreads.map((sp) => headingJob(h, sp))), 0);
     // Scouts are information; only ones already close on distance may be shown as results.
     routes.push(...scouts.filter((r) => r.distErr <= 0.1));
+    stage = 'refining';
     // 2. Correct only the scouts whose climbing per km is closest to the target's. Their first
     //    request is already known (memo), so each costs about one more request.
     const predicted = (r) => (r.gainM * target.distanceM) / r.distanceM;

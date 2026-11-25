@@ -9,7 +9,7 @@ import { LocateIcon, UploadIcon, FlagIcon, ChevronIcon, SearchIcon, AlertIcon } 
 
 const IS_DEV = process.env.NODE_ENV !== 'production';
 
-export default function SearchForm({ start, onStartChange, onSearch, searching, error, race, onRaceChange, units = 'metric', preset = null }) {
+export default function SearchForm({ start, onStartChange, onSearch, searching, progress = null, error, race, onRaceChange, units = 'metric', preset = null }) {
   const [km, setKm] = useState('15');
   const [vert, setVert] = useState('500');
   const [shape, setShape] = useState('');
@@ -211,11 +211,37 @@ export default function SearchForm({ start, onStartChange, onSearch, searching, 
             ? <><span className="spinner" /> Finding routes… {seconds}s</>
             : <><SearchIcon size={18} /> Find routes</>}
         </button>
-        <p className="submit-note">
-          {practice ? 'Practice routes are invented, not real paths.' : 'Searches real paths from OpenStreetMap.'}
-        </p>
+        {searching ? <SearchProgress progress={progress} /> : (
+          <p className="submit-note">
+            {practice ? 'Practice routes are invented, not real paths.' : 'Searches real paths from OpenStreetMap.'}
+          </p>
+        )}
       </fieldset>
       {error && <p className="alert" role="alert"><AlertIcon /> <span>{error}</span></p>}
     </form>
+  );
+}
+
+// What the search is doing, in runners' words, and where each stage sits on the bar.
+const STAGES = {
+  scouting: { label: 'Exploring loops in every direction', from: 3, to: 45 },
+  searching: { label: 'Trying loops in every direction', from: 3, to: 90 },
+  refining: { label: 'Fine-tuning the most promising loops', from: 45, to: 90 },
+  water: { label: 'Checking for water stops', from: 90, to: 98 },
+};
+
+/** A progress bar and one line saying what the search is doing right now. */
+function SearchProgress({ progress }) {
+  const stage = STAGES[progress?.stage];
+  const share = progress?.total ? Math.min(1, progress.done / progress.total) : 0;
+  const pct = stage ? Math.round(stage.from + (stage.to - stage.from) * share) : 2;
+  const count = stage && progress.total && progress.stage !== 'water' ? ` · ${progress.done} of ${progress.total}` : '';
+  return (
+    <div className="search-progress" role="status" aria-live="polite">
+      <div className="progress-track" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
+        <div className="progress-fill" style={{ width: `${pct}%` }} />
+      </div>
+      <p>{stage ? `${stage.label}${count}` : 'Starting the search…'}</p>
+    </div>
   );
 }

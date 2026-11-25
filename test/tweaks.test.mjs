@@ -48,3 +48,16 @@ test('searching around one direction is cheaper and stays near that bearing', as
   assert.ok(around.requests < all.requests * 0.6, `around ${around.requests} vs all ${all.requests}`);
   for (const r of around.all) assert.ok([135, 180, 225].includes(r.heading), `heading ${r.heading}`);
 });
+
+test('a search reports its stages in order, counting from zero at each stage', async () => {
+  const { runSearch } = await import('../src/search.mjs');
+  const seen = [];
+  await runSearch({ lat: 46.742, lon: 23.587, km: 12, vert: 300 }, { practice: true, apiKey: 'practice', onProgress: (p) => seen.push(p) });
+  const stages = [...new Set(seen.map((p) => p.stage))];
+  assert.deepEqual(stages, ['scouting', 'refining', 'water']);
+  for (const p of seen.filter((x) => x.stage !== 'water')) assert.ok(p.done >= 0 && p.done <= p.total, JSON.stringify(p));
+  const scouts = seen.filter((p) => p.stage === 'scouting');
+  assert.equal(scouts.at(-1).done, scouts.at(-1).total); // 8 directions x 2 shapes, all checked
+  assert.equal(scouts.at(-1).total, 16);
+  assert.equal(seen.find((p) => p.stage === 'refining').done, 0);
+});
