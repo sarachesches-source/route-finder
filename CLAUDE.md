@@ -168,6 +168,14 @@ Web form real search checked 2026-11-15: 0 new requests, 55 from saved answers.
   (Google + email link, saved routes, more searches) not built - owner hasn't decided yet.
 - The planner logo links back to `/`. Link previews use `metadataBase` (SITE_URL or the vercel URL).
 
+## Routing service moved (fixed 2026-12-07)
+- api.openrouteservice.org shut down 2026-11-24 ("ORS 410 Deprecated HeiGIT API URL"). Now:
+  `api.heigit.org/openrouteservice/v2/directions` (engine) and `api.heigit.org/openpoiservice/v0/pois`
+  (water). Same API key. Saved answers are still filed under the old address (`filedAs` in
+  `src/ors-cache.mjs`), so the cache survived the move.
+- The service does send `x-ratelimit-limit` / `x-ratelimit-remaining`: 2000 directions, 500 pois a day.
+- Checked live: Gilau 46.75149, 23.3953, 42 km / 1070 m -> 3 routes, 26 requests, 14 s.
+
 ## Web app notes
 - Design (2026-11-15 redesign): Inter font (next/font), forest-green primary, warm neutrals, cards;
   tokens at the top of `app/globals.css` (light + dark). Icons are inline SVGs in `app/icons.js`.

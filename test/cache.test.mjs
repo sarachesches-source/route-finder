@@ -69,3 +69,20 @@ test('cache folder: .cache locally, CACHE_DIR when set, temp folder on Vercel', 
     for (const [k, v] of Object.entries(saved)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
   }
 });
+
+test('answers saved before the move to api.heigit.org are still used', async () => {
+  const dir = tempDir();
+  try {
+    let calls = 0;
+    const ok = async () => { calls++; return { ok: true, status: 200, json: async () => ({ n: calls }) }; };
+    const f = cachedFetch(ok, { dir });
+    for (const [before, after] of [
+      ['https://api.openrouteservice.org/v2/directions/foot-hiking/geojson', 'https://api.heigit.org/openrouteservice/v2/directions/foot-hiking/geojson'],
+      ['https://api.openrouteservice.org/pois', 'https://api.heigit.org/openpoiservice/v0/pois'],
+    ]) {
+      const saved = await (await f(before, { body: '{}' })).json();
+      assert.deepEqual(await (await f(after, { body: '{}' })).json(), saved);
+    }
+    assert.equal(calls, 2);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});

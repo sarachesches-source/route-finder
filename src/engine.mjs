@@ -5,7 +5,7 @@ import { findClimbs, shapePenalty } from './climbs.mjs';
 import { bestDirection } from './rehearsal.mjs';
 import { summarizeSurface } from './surface.mjs';
 
-const ORS_URL ='https://api.openrouteservice.org/v2/directions/foot-hiking/geojson';
+const ORS_URL = 'https://api.heigit.org/openrouteservice/v2/directions/foot-hiking/geojson';
 
 /** Climbing in metres, ignoring bumps smaller than `threshold` (elevation data noise). */
 export function elevationGain(coords, threshold = 3) {

@@ -14,6 +14,12 @@ export function cacheDir(name) {
   return path.join(root, name);
 }
 
+// openrouteservice moved to api.heigit.org (old address shut down 2026-11-24). Answers are still
+// filed under the old address, so everything saved before the move keeps working.
+const filedAs = (url) => String(url)
+  .replace('https://api.heigit.org/openrouteservice/', 'https://api.openrouteservice.org/')
+  .replace('https://api.heigit.org/openpoiservice/v0/', 'https://api.openrouteservice.org/');
+
 /**
  * Wrap a fetch function with a disk cache. Only successful answers are saved.
  * The returned function has `.stats` = { hits, misses } for reporting.
@@ -24,7 +30,7 @@ export function cachedFetch(fetchImpl, { dir = cacheDir('ors'), maxAgeDays = 30 
 
   const wrapped = async (url, init = {}) => {
     // The key covers the question asked, not the API key, so it survives a key change.
-    const key = createHash('sha256').update(`${url}\n${init.body ?? ''}`).digest('hex').slice(0, 32);
+    const key = createHash('sha256').update(`${filedAs(url)}\n${init.body ?? ''}`).digest('hex').slice(0, 32);
     const file = path.join(dir, `${key}.json`);
     try {
       if (Date.now() - statSync(file).mtimeMs < maxAgeMs) {

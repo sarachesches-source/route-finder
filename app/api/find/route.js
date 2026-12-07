@@ -25,6 +25,11 @@ function friendly(message) {
   if (/ORS 404|ORS 2010|could not find routable point/i.test(message)) {
     return 'No paths found near that start point. Try moving it onto a road or trail.';
   }
+  // Service down or moved: it answers with a web page, which means nothing to a runner.
+  if (/ORS (410|5\d\d)|<html|<!doctype/i.test(message)) {
+    console.error('Routing service problem:', message.slice(0, 500));
+    return `The route service isn't answering right now. Try again later, or ${FALLBACK}.`;
+  }
   return `Search failed: ${message.slice(0, 200)}`;
 }
 

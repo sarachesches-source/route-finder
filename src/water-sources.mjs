@@ -6,7 +6,7 @@
 import { cachedFetch, cacheDir } from './ors-cache.mjs';
 import { fetchWaterPoints } from './overpass.mjs';
 
-const POIS_URL = 'https://api.openrouteservice.org/pois';
+const POIS_URL = 'https://api.heigit.org/openpoiservice/v0/pois';
 // openrouteservice POI categories (from its "list" request).
 const CATEGORY_KIND = { 166: 'drinking fountain', 565: 'drinking fountain', 182: 'water point', 338: 'spring' };
 
