@@ -177,8 +177,8 @@ export default function RouteViewer({ savedRoutes }) {
     if (kind === 'hillier') vert *= 1.25;
     if (kind === 'trail') extra.preferTrail = true;
     if (kind === 'thisway') extra.around = routeBearing(route.coords);
-    km = Math.min(100, Math.max(2, Math.round(km * 10) / 10));
-    vert = Math.min(5000, Math.max(0, Math.round(vert / 10) * 10));
+    km = Math.min(500, Math.max(2, Math.round(km * 10) / 10));
+    vert = Math.min(20000, Math.max(0, Math.round(vert / 10) * 10));
     setPreset({ km, vert, key: Date.now() });
     setTweaking(kind);
     await search({
@@ -283,7 +283,7 @@ export default function RouteViewer({ savedRoutes }) {
             </div>
             {target && (
               <p className="section-meta">
-                Target {dist(target.distanceM, units, units === 'imperial' ? 1 : 0)} · {elev(target.gainM, units)} climbing
+                Target {dist(target.distanceM, units, units === 'imperial' || target.distanceM % 1000 ? 1 : 0)} · {elev(target.gainM, units)} climbing
                 {requests && ` · ${requests.misses} new request${requests.misses === 1 ? '' : 's'}${requests.hits ? `, ${requests.hits} from saved answers` : ''}`}
               </p>
             )}

@@ -35,6 +35,6 @@ test('"Why this route" speaks miles and feet when asked, metric by default', () 
   assert.match(us.reasons[1].value, /ft \(.*vs 2,000 ft\)/);
   assert.ok(us.warnings.some((w) => /at mile \d+\.\d/.test(w)), us.warnings.join(' | '));
   const eu = explainRoute(r, target, [r]);
-  assert.match(eu.reasons[0].value, /km \(.*vs 16 km\)/);
+  assert.match(eu.reasons[0].value, /km \(.*vs 16.1 km\)/);
   assert.ok(eu.warnings.some((w) => /at km \d+\.\d/.test(w)));
 });

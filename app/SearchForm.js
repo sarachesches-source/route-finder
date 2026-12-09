@@ -132,7 +132,7 @@ export default function SearchForm({ start, onStartChange, onSearch, searching, 
           <label className="field">
             <span className="field-label">Distance</span>
             <span className="unit-input">
-              <input className="input" type="number" min={units === 'imperial' ? 1.5 : 2} max={units === 'imperial' ? 62 : 100} step="0.5" required
+              <input className="input" type="number" min={units === 'imperial' ? 1.5 : 2} max={units === 'imperial' ? 310 : 500} step="0.1" required
                 value={km} onChange={(e) => setKm(e.target.value)} />
               <span className="unit">{distUnit(units)}</span>
             </span>
@@ -140,7 +140,7 @@ export default function SearchForm({ start, onStartChange, onSearch, searching, 
           <label className="field">
             <span className="field-label">Climbing</span>
             <span className="unit-input">
-              <input className="input" type="number" min="0" max={units === 'imperial' ? 16400 : 5000} step={units === 'imperial' ? 50 : 10} required value={vert}
+              <input className="input" type="number" min="0" max={units === 'imperial' ? 65600 : 20000} step="1" required value={vert}
                 onChange={(e) => { setVert(e.target.value); setVertTouched(true); }} />
               <span className="unit">{elevUnit(units)}</span>
             </span>

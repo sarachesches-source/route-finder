@@ -66,10 +66,40 @@ export function offsetPoint(lon, lat, bearingDeg, distM) {
 // Paths wind, so they are longer than straight lines. First guess only; each loop is corrected.
 const WINDING = 1.3;
 
+// Longer than this, a loop is a tour: a ring of waypoints instead of a triangle.
+export const LONG_M = 100000;
+
+/**
+ * Waypoints of a tour of about `lengthM` metres: an oval through the start, pointing along
+ * `heading`. `spread` sets how round it is (60 = circle, 25 = long and narrow). One waypoint
+ * about every 30 km keeps it on real paths without forcing detours.
+ */
+export function tourPoints(lon, lat, heading, spread, lengthM) {
+  const n = Math.min(16, Math.max(6, Math.round(lengthM / 30000)));
+  const aspect = Math.min(1, spread / 60);
+  // Oval half-lengths a (along heading) and b = a * aspect; perimeter (Ramanujan) = path / WINDING.
+  const k = Math.PI * (3 * (1 + aspect) - Math.sqrt((3 + aspect) * (1 + 3 * aspect)));
+  const a = lengthM / WINDING / k, b = a * aspect;
+  const points = [];
+  for (let i = 1; i < n; i++) {
+    const t = Math.PI + (2 * Math.PI * i) / n; // t = PI is the start
+    const along = a + a * Math.cos(t), across = b * Math.sin(t);
+    const [x, y] = offsetPoint(lon, lat, heading, along);
+    points.push(offsetPoint(x, y, heading + 90, across));
+  }
+  return points;
+}
+
 /** Request body for one loop of roughly `lengthM` metres. */
 function loopBody(job, lengthM) {
   // extra_info: surface and way type for every stretch, for the trail % breakdown.
   const base = { elevation: true, instructions: false, extra_info: ['surface', 'waytype'] };
+  if (job.kind === 'heading' && job.tour) {
+    const ring = tourPoints(job.lon, job.lat, job.heading, job.spread, lengthM);
+    // Waypoints may land in a forest or a lake: let them snap to a path up to 5 km away.
+    return { ...base, coordinates: [[job.lon, job.lat], ...ring, [job.lon, job.lat]],
+      radiuses: [350, ...ring.map(() => 5000), 350] };
+  }
   if (job.kind === 'random') {
     return { ...base, coordinates: [[job.lon, job.lat]],
       options: { round_trip: { length: Math.round(lengthM), points: job.points, seed: job.seed } } };
@@ -149,7 +179,8 @@ export async function findRoutes(target, {
   if (!apiKey) throw new Error('Missing openrouteservice API key');
   const { lat, lon } = target;
   // `directions`: search only these compass bearings (e.g. around a route the runner liked).
-  candidates ??= onlyDirections ? 0 : strategy === 'wide' ? 8 : 3;
+  // Tours are built from rings of waypoints only.
+  candidates ??= onlyDirections || target.distanceM > LONG_M ? 0 : strategy === 'wide' ? 8 : 3;
 
   // Count requests, and never ask the same question twice in one search.
   const memo = new Map();
@@ -161,8 +192,10 @@ export async function findRoutes(target, {
       ctx.requests++;
       const res = await fetchImpl(url, init);
       // Some API gateways report the quota left; keep the lowest value seen, if any.
-      const left = Number(res.headers?.get?.('x-ratelimit-remaining'));
-      if (Number.isFinite(left)) ctx.remaining = Math.min(ctx.remaining ?? Infinity, left);
+      // Only successful answers count: a 429 ("slow down") is about this minute, not the day.
+      const header = res.ok ? res.headers?.get?.('x-ratelimit-remaining') : null;
+      const left = Number(header);
+      if (header != null && Number.isFinite(left)) ctx.remaining = Math.min(ctx.remaining ?? Infinity, left);
       if (!res.ok) return res;
       const data = await res.json();
       const replay = () => ({ ok: true, status: 200, json: async () => data, text: async () => JSON.stringify(data) });
@@ -196,7 +229,8 @@ export async function findRoutes(target, {
     await Promise.all(Array.from({ length: concurrency }, worker));
     return out;
   }
-  const headingJob = (heading, spread) => ({ kind: 'heading', lat, lon, heading, spread });
+  const tour = target.distanceM > LONG_M;
+  const headingJob = (heading, spread) => ({ kind: 'heading', lat, lon, heading, spread, tour });
   const lengthFactors = [0.85, 1.0, 1.15];
   const pointOptions = [3, 4, 6, 8];
   const randomJobs = (n) => Array.from({ length: n }, (_, i) =>

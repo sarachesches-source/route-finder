@@ -43,7 +43,7 @@ export function explainRoute(route, target, routes = [route], { units = 'metric'
   if (target) {
     const d = pctMiss(route.distanceM, target.distanceM);
     const g = pctMiss(route.gainM, target.gainM, 50);
-    reasons.push({ label: 'Distance', value: `${dist(route.distanceM, units)} (${signed(d)}% vs ${dist(target.distanceM, units, units === 'imperial' ? 1 : 0)})`, good: Math.abs(d) <= 10 });
+    reasons.push({ label: 'Distance', value: `${dist(route.distanceM, units)} (${signed(d)}% vs ${dist(target.distanceM, units, units === 'imperial' || target.distanceM % 1000 ? 1 : 0)})`, good: Math.abs(d) <= 10 });
     reasons.push({ label: 'Climbing', value: `${elev(route.gainM, units)} (${signed(g)}% vs ${elev(target.gainM, units)})`, good: Math.abs(g) <= 10 });
     if (route.shapePenalty != null) {
       reasons.push({ label: 'Climb shape', value: `${fit(route.shapePenalty)} match`, good: route.shapePenalty <= 40 });

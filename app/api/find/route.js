@@ -40,8 +40,8 @@ export async function POST(request) {
   const lat = Number(body.lat), lon = Number(body.lon), km = Number(body.km), vert = Number(body.vert);
   if (!Number.isFinite(lat) || lat < -90 || lat > 90) return fail(400, 'Latitude must be between -90 and 90.');
   if (!Number.isFinite(lon) || lon < -180 || lon > 180) return fail(400, 'Longitude must be between -180 and 180.');
-  if (!Number.isFinite(km) || km < 2 || km > 100) return fail(400, 'Distance must be between 2 and 100 km.');
-  if (!Number.isFinite(vert) || vert < 0 || vert > 5000) return fail(400, 'Climbing must be between 0 and 5000 m.');
+  if (!Number.isFinite(km) || km < 2 || km > 500) return fail(400, 'Distance must be between 2 and 500 km.');
+  if (!Number.isFinite(vert) || vert < 0 || vert > 20000) return fail(400, 'Climbing must be between 0 and 20,000 m.');
   const shape = body.shape || undefined;
   if (shape && !SHAPES.includes(shape)) return fail(400, `Shape must be one of: ${SHAPES.join(', ')}.`);
   const around = body.around == null ? undefined : Number(body.around);

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { elevationGain, score, findRoutes, toGpx, routeLength, offsetPoint } from '../src/engine.mjs';
+import { elevationGain, score, findRoutes, toGpx, routeLength, offsetPoint, tourPoints } from '../src/engine.mjs';
+import { fakeOrsFetch } from '../src/fake-ors.mjs';
 
 test('elevationGain ignores small noise', () => {
   const flatNoisy = [0, 1, 0, 2, 1, 0].map((e, i) => [23 + i * 0.001, 46, 400 + e]);
@@ -136,4 +137,33 @@ test('search stops at once when the daily quota is used up, and respects the req
   const capped = await findRoutes(target, { apiKey: 'x', fetchImpl: fakeFetch, maxRequests: 10, concurrency: 1 });
   assert.ok(capped.requests <= 10, `sent ${capped.requests}`);
   assert.ok(capped.routes.length >= 1);
+});
+
+test('a "slow down" answer (429) is not mistaken for an empty daily allowance', async () => {
+  for (const onBusy of [null, '0']) { // header missing, or counting the current minute
+    let calls = 0;
+    const headers = (v) => ({ get: (k) => (k === 'x-ratelimit-remaining' ? v : null) });
+    const fetchImpl = async (url, init) => {
+      if (++calls === 3) return { ok: false, status: 429, headers: headers(onBusy), text: async () => 'Rate limit' };
+      const res = await fakeOrsFetch(url, init);
+      return { ok: true, status: 200, headers: headers('1800'), json: () => res.json() };
+    };
+    const r = await findRoutes({ lat: 46.77, lon: 23.62, distanceM: 15000, gainM: 500 }, { apiKey: 'x', fetchImpl, sleep: async () => {} });
+    assert.equal(r.remaining, 1800);
+  }
+});
+
+test('tours over 100 km: a ring of waypoints, no round trips, distance corrected', async () => {
+  const ring = tourPoints(23.6236, 46.7712, 270, 60, 386000);
+  assert.ok(ring.length >= 6 && ring.length <= 16);
+  // Pointing west: every waypoint is west of the start.
+  assert.ok(ring.every(([lon]) => lon < 23.6236));
+  const bodies = [];
+  const fetchImpl = async (url, init) => { bodies.push(JSON.parse(init.body)); return fakeOrsFetch(url, init); };
+  const res = await findRoutes({ lat: 46.7712, lon: 23.6236, distanceM: 386000, gainM: 9620 },
+    { apiKey: 'practice', fetchImpl, sleep: async () => {} });
+  assert.ok(bodies.every((b) => !b.options?.round_trip));
+  assert.ok(bodies.every((b) => b.coordinates.length > 6));
+  assert.ok(res.routes.length > 0);
+  assert.ok(Math.abs(res.routes[0].distanceM - 386000) / 386000 <= 0.05);
 });
