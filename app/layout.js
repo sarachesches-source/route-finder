@@ -1,4 +1,5 @@
 import { Inter } from 'next/font/google';
+import { Analytics } from '@vercel/analytics/next';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import './globals.css';
 
@@ -18,7 +19,11 @@ export const viewport = { width: 'device-width', initialScale: 1 };
 export default function RootLayout({ children }) {
   return (
     <html lang="en" className={inter.variable}>
-      <body>{children}</body>
+      <body>
+        {children}
+        {/* Vercel Web Analytics: counts visitors, no cookies. Only runs on the live site. */}
+        <Analytics />
+      </body>
     </html>
   );
 }
